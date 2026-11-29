@@ -13,6 +13,7 @@
 
 typedef struct{
     int offset;
+    int count;      // bytes to copy, -1 = until end of file
     char *infile;
     char *outfile;
     int data_size;
@@ -24,7 +25,7 @@ const char *data_types[] = {"char", "uint8_t", "uint16_t", "uint32_t", "uint64_t
 
 void help(){
     printf("File to byte array ");
-    printf("Usage: f2ba <input file> <output file> [ofs=<offset>] [ds=<bytes>] [endian=<little|big>] [fmt=<c|txt>]\n");
+    printf("Usage: f2ba <input file> <output file> [ofs=<offset>] [count=<bytes>] [ds=<bytes>] [endian=<little|big>] [fmt=<c|txt>]\n");
 }
 
 #ifndef _WIN32
@@ -117,6 +118,7 @@ void savetofile(Arguments *args, uint8_t *buf, int len){
 static void parseCmdl(int argc, char** argv, Arguments* arg){
 
     arg->offset = 0;
+    arg->count = -1;
     arg->infile = argv[1];
     arg->outfile = argv[2];
     arg->data_size = 1;
@@ -136,6 +138,10 @@ static void parseCmdl(int argc, char** argv, Arguments* arg){
         */
         if (strstW(argv[pos], "ofs=")){
             arg->offset = atoi(argv[pos] + 4);
+        }
+
+        if (strstW(argv[pos], "count=")){
+            arg->count = atoi(argv[pos] + 6);
         }
 
         if (strstW(argv[pos], "ds=")){
@@ -179,6 +185,21 @@ Arguments args;
 
     fseek(fp,0,SEEK_END);
     len = ftell(fp) - args.offset;
+
+    if(len < 0){
+        fprintf(stderr,"Offset %d is beyond the end of the file\n", args.offset);
+        fclose(fp);
+        exit(-4);
+    }
+
+    if(args.count >= 0){
+        if(args.count > len){
+            fprintf(stderr,"Warning: count=%d exceeds available data, using %d bytes\n", args.count, len);
+        }else{
+            len = args.count;
+        }
+    }
+
     fseek(fp, args.offset, SEEK_SET);
 
     buf = (char*)malloc(len);

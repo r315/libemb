@@ -1,5 +1,6 @@
 
 CFLAGS =-std=c11
+CC=gcc
 
 all: f2ba checksum
 
