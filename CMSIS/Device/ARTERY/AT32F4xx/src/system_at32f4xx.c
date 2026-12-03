@@ -401,7 +401,7 @@ int32_t SystemConfigPll(uint32_t pll_src, uint32_t fosc, uint32_t pllclk)
             return -2;
         }
     }else{
-        // HICK
+        // HICK/2
         RCC->CTRL |= ((uint32_t)RCC_CTRL_HSIEN);
 
         do{
@@ -413,6 +413,8 @@ int32_t SystemConfigPll(uint32_t pll_src, uint32_t fosc, uint32_t pllclk)
             // HSI fail to get stable
             return -3;
         }
+
+        fosc >>= 1;
     }
 
     // Set pll clock src
