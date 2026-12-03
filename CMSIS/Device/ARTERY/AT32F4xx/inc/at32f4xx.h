@@ -7722,6 +7722,7 @@ typedef struct {
 /******************************************************************************/
 
 /** Endpoint-specific registers */
+#if 0 /* Change register prefix to GRxSTSR */
 /*******************  Bit definition for USB_EPT0 register  *******************/
 #define  USB_EPT0_EPTADR                        ((uint16_t)0x000F)            /*!< Endpoint Address */
 
@@ -7913,7 +7914,7 @@ typedef struct {
 
 #define  USB_EPT7_DTOG_RX                       ((uint16_t)0x4000)            /*!< Data Toggle, for reception transfers */
 #define  USB_EPT7_CTFR_RX                       ((uint16_t)0x8000)            /*!< Correct Transfer for reception */
-
+#endif
 /** Common registers */
 /*******************  Bit definition for USB_CTRL register  *******************/
 #define  USB_CTRL_FRST                          ((uint16_t)0x0001)            /*!< Force USB Reset */
