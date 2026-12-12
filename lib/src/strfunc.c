@@ -432,6 +432,21 @@ uint8_t da2d(const char *str, double *value) {
 /**
  * @brief Convert 32-bit integer number to string
  *
+ * ndig = 0    |123456
+ *             |-123456
+ *
+ * ndig =5 val=123      |  123|
+ *         val=-123     | -123|
+ *
+ * ndig =5 val=123456   |12345|
+ *         val=-123456  |-1234|
+ *
+ * ndig =-5 val=123     |00123|
+ *          val=-123    |-0123|
+ *
+ * ndig =-5 val=123456  |12345|
+ *          val=-123456 |-1234|
+ *
  * \param dst 	:	pointer to destination buffer
  * \param val	:	value to be converted
  * \param radix	:	base of conversion (10/16) if positive
@@ -446,7 +461,7 @@ uint8_t da2d(const char *str, double *value) {
  * */
 #define I2IA_MAX_DIG    10
 uint32_t i2ia(char *dst, int32_t val, int base, int ndig){
-	char buf[I2IA_MAX_DIG + 2];  // '-' + 10 + '\0' Maximum number of digits used by int32
+	char buf[I2IA_MAX_DIG + 1];  // '-' + 10 Maximum number of digits used by int32
 	uint8_t i, c, sgn = 0, pad;
     // convert as signed?
     if(base < 0){
@@ -456,22 +471,8 @@ uint32_t i2ia(char *dst, int32_t val, int base, int ndig){
             sgn = '-';
         }
 	}
-    // Select padding
-	if (ndig < 0) {
-		ndig = -ndig;
-		pad = '0';
-	}else{
-        pad = ' ';
-    }
-    // limit number of digits to buffer size
-	if (ndig > I2IA_MAX_DIG) {
-		ndig = I2IA_MAX_DIG;
-	}
-	//ndig = I2IA_MAX_DIG - 1 - ndig;
-	// convert from right to left
-	i = I2IA_MAX_DIG - 1;
-    // Terminate string
-	buf[i] = '\0';
+    // convert from right to left
+	i = sizeof(buf);
     // do conversion
 	do {
 		c = (uint8_t)((uint32_t)val % base);
@@ -480,31 +481,52 @@ uint32_t i2ia(char *dst, int32_t val, int base, int ndig){
 		buf[--i] = c;
 		val = (uint32_t)val / base;
 	} while (val);
-    // calculate numver of converted digits
-    uint8_t nconverted = I2IA_MAX_DIG - i - 1;
-    // sign counts as converted char
-	if (sgn) nconverted++;
-    // add padding if necessary
-	while (nconverted < ndig) {
-		buf[--i] = pad;
-		nconverted++;
-	}
-	// add sign if negative number
-	if (sgn) buf[--i] = sgn;
-    // Copy only ndig if specified
+    // get current length
+    uint8_t len = sizeof(buf) - i;
+    // Check for padding
     if(ndig){
-	    nconverted = ndig;
+        // limit number of digits to buffer size
+	    if (ndig > I2IA_MAX_DIG) {
+		    ndig = I2IA_MAX_DIG;
+	    }
+        // Select padding
+        if (ndig < 0) {
+            ndig = -ndig;
+            pad = '0';
+            // decrease padding by one, when sign is present
+	        if (sgn){ len++; }
+        }else{
+            pad = ' ';
+            // apply sign before padding
+	        if (sgn){
+                len++;
+                buf[--i] = sgn;
+                sgn = 0;
+            }
+        }
+        // apply padding
+    	while (len < ndig) {
+	    	buf[--i] = pad;
+            len++;
+    	}
+    }
+    // apply sign after left most digit or zero padding
+	if (sgn) buf[--i] = sgn;
+    // Copy only ndig, if specified
+    if(ndig){
+        len = ndig;
     }else{
-        ndig = nconverted;
+        len = sizeof(buf) - i;
+        ndig = len;
     }
     // copy to output buffer
-	while(nconverted--){
+	while(ndig--){
 		*dst++ = buf[i++];
 	}
 	// terminate output string
 	*dst = '\0';
     // return number of converted digits
-	return ndig;
+	return len;
 }
 
 /**
