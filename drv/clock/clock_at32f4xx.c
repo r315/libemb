@@ -198,10 +198,11 @@ void CLOCK_Output(uint32_t src)
 {
     uint8_t div = (src >> 4) & 15;
     src = src & 15;
+    uint32_t gpio_cfg = GPIOA->CTRLH = GPIOA->CTRLH & ~(15 << 0);
 
     if(!src){
         // PA8 Input float
-        GPIOA->CTRLH = (GPIOA->CTRLH & ~(15 << 0)) | (4 << 0);
+        gpio_cfg |= (4 << 0);
         // Disable clock out source
         RCC->CFG = (RCC->CFG & ~(7 << 24));
         RCC->MISC = (RCC->MISC & 0xFFFEFFFF);
@@ -211,6 +212,8 @@ void CLOCK_Output(uint32_t src)
         // Set CLKOUT_SEL[2:0]
         RCC->CFG = (RCC->CFG & ~(7 << 24)) | ((src & 7) << 24);
         // PA8 multiplexed push-pull
-        GPIOA->CTRLH |= (0x0a << 0);
+        gpio_cfg |= (0x0a << 0);
     }
+
+    GPIOA->CTRLH = gpio_cfg;
 }
