@@ -26,18 +26,22 @@ uint32_t DMA_Config(dmatype_t *dma, uint32_t request){
 
     ch_num = (request & DMA_CHANNEL_MASK) >> DMA_CHANNEL_POS;
 
-    if(hdma[ch_num] && hdma[ch_num] != dma){
-        return 0; // request is already in use
-    }
-
-    if((request & DMA_NUMBER_MASK) == 0){
+    if(request & DMA_NUMBER_MASK){
+        uint8_t idx = ch_num + 6;
+        if(hdma[idx] && hdma[idx] != dma){
+            return 0;
+        }
+        irqn = DMA2_Channel1_IRQn + ((ch_num == 4) ? 3 : ch_num);
+        RCC->AHBEN |= RCC_AHBPERIPH_DMA2;
+        stream = (DMA_Channel_Type*)((uint32_t)DMA2_Channel1 + (ch_num * 0x14));
+        ch_num = idx;
+    }else{
+        if(hdma[ch_num] && hdma[ch_num] != dma){
+            return 0; // request is already in use
+        }
         RCC->AHBEN |= RCC_AHBPERIPH_DMA1;
         irqn = DMA1_Channel1_IRQn + ch_num;
         stream = (DMA_Channel_Type*)((uint32_t)DMA1_Channel1 + (ch_num * 0x14));
-    }else{
-        RCC->AHBEN |= RCC_AHBPERIPH_DMA2;
-        irqn = DMA2_Channel1_IRQn + ((ch_num == 4) ? 3 : ch_num);
-        stream = (DMA_Channel_Type*)((uint32_t)DMA2_Channel1 + (ch_num * 0x14));
     }
 
     uint32_t config = 0;
@@ -260,7 +264,7 @@ void DMA1_Channel7_IRQHandler(void)
 void DMA2_Channel1_IRQHandler(void)
 {
     if(DMA2->ISTS & DMA_ISTS_GIF1){
-        dma_irq_handler(hdma[8]);
+        dma_irq_handler(hdma[7]);
         DMA2->ICLR = (DMA_ICLR_CGIF1 | DMA_ICLR_CTCIF1 | DMA_ICLR_CHTIF1 | DMA_ICLR_CERRIF1);
     }
 }
@@ -268,7 +272,7 @@ void DMA2_Channel1_IRQHandler(void)
 void DMA2_Channel2_IRQHandler(void)
 {
     if(DMA2->ISTS & DMA_ISTS_GIF2){
-        dma_irq_handler(hdma[9]);
+        dma_irq_handler(hdma[8]);
         DMA2->ICLR = (DMA_ICLR_CGIF2 | DMA_ICLR_CTCIF2 | DMA_ICLR_CHTIF2 | DMA_ICLR_CERRIF2);
     }
 }
@@ -276,7 +280,7 @@ void DMA2_Channel2_IRQHandler(void)
 void DMA2_Channel3_IRQHandler(void)
 {
     if(DMA2->ISTS & DMA_ISTS_GIF3){
-        dma_irq_handler(hdma[10]);
+        dma_irq_handler(hdma[9]);
         DMA2->ICLR = (DMA_ICLR_CGIF3 | DMA_ICLR_CTCIF3 | DMA_ICLR_CHTIF3 | DMA_ICLR_CERRIF3);
     }
 }
@@ -284,12 +288,12 @@ void DMA2_Channel3_IRQHandler(void)
 void DMA2_Channel4_5_IRQHandler(void)
 {
     if(DMA2->ISTS & DMA_ISTS_GIF4){
-        dma_irq_handler(hdma[11]);
+        dma_irq_handler(hdma[10]);
         DMA2->ICLR = (DMA_ICLR_CGIF4 | DMA_ICLR_CTCIF4 | DMA_ICLR_CHTIF4 | DMA_ICLR_CERRIF4);
     }
 
     if(DMA2->ISTS & DMA_ISTS_GIF5){
-        dma_irq_handler(hdma[12]);
+        dma_irq_handler(hdma[11]);
         DMA2->ICLR = (DMA_ICLR_CGIF5 | DMA_ICLR_CTCIF5 | DMA_ICLR_CHTIF5 | DMA_ICLR_CERRIF5);
     }
 }
