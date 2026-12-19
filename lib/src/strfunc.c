@@ -568,12 +568,13 @@ uint32_t d2da(char *dst, double f, uint8_t places){
 /**
  * @brief String formater
  *
- * Supported format specifiers: %c, %s, %d, %u, %x, %f, %lu, %#d %#u, %#b, %.#f
+ * Supported format specifiers:
+ * %c, %s, %d, %u, %x, %f, %ld, %lx, %lu, %#d %#u, %#b, %.#f
  *
  * */
 uint32_t strformater(char *dst, int len, const char* fmt, va_list arp)
 {
-	int r, w, zp, l, f;
+	int r, w, zp, dp;
     char c, *p, *start = dst;
     char *end = dst + (len > 0 ? len - 1 : 0); // leave space for '\0'
 
@@ -590,22 +591,17 @@ uint32_t strformater(char *dst, int len, const char* fmt, va_list arp)
         // %%
         if(c == '%'){ *dst++ = (char)c; continue; }
         // handle specifier
-        f = w = r = zp = l = 0;
+        dp = w = r = zp = 0;
         // handle %0# or %.#
-        if (c == '.') { f = 1; c = *fmt++; }
+        if (c == '.') { dp = 1; c = *fmt++; }
         if (c == '0') { zp = 1; c = *fmt++; }
         // width of number
         while ((c >= '0') && (c <= '9')) {
             w = w * 10 + (c - '0');
             c = *fmt++;
         }
-        // only %lu is implemented
+        // skip l specifier, see below why
         if (c == 'l') {
-            l = 1;
-            if (*fmt != 'u') {
-                *dst++ = '%';   // echo %
-                continue;       // ignore specifier
-            }
             c = *fmt++;
         }
         // break on unexpected string end
@@ -630,9 +626,8 @@ uint32_t strformater(char *dst, int len, const char* fmt, va_list arp)
         if (c == 'd') r = -10;
         if (c == 'X' || c == 'x') r = 16;
         if (c == 'b') r = 2;
-
         if (c == 'f') {
-            if (!f) w = FLOAT_MAX_PRECISION;
+            if (!dp) w = FLOAT_MAX_PRECISION;
             if (dst < end) {
                 int space = end - dst;
                 int written = d2da(dst, va_arg(arp, double), w);
@@ -642,12 +637,25 @@ uint32_t strformater(char *dst, int len, const char* fmt, va_list arp)
             continue;
         }
 
-        if (r == 0) break;
+        // break on unsupported specifier
+        if (!r) break;
         if (zp) w = -w;
 
         if (dst < end) {
             int space = end - dst;
             int written;
+            /* ignoring l specifier since int and long
+                have same size for 32bit arm gcc.
+
+                sizeof(short) = 2
+                sizeof(int) = 4
+                sizeof(long) = 4
+                sizeof(long long) = 8
+            */
+            written = (r > 0) ?
+                i2ia(dst, (unsigned int)va_arg(arp, int), r, w) :
+                i2ia(dst, (int)va_arg(arp, int), r, w);
+            /*
             if (l) {
                 written = i2ia(dst, (long)va_arg(arp, long), r, w);
             } else {
@@ -656,6 +664,7 @@ uint32_t strformater(char *dst, int len, const char* fmt, va_list arp)
                 else
                     written = i2ia(dst, (long)va_arg(arp, int), r, w);
             }
+            */
             if (written >= space) written = space;
             dst += written;
         }
@@ -726,7 +735,7 @@ void memcpy32(uint32_t *dst, uint32_t *src, uint32_t n){
     while(n--){ *dst++ = *src++;  }
 }
 
-#if STRFUNC_TEST
+#if 1 //STRFUNC_TEST
 
 uint32_t test(char*buf, int len, int (*write)(const char*, int), const char *fmt, ...)
 {
@@ -738,26 +747,34 @@ uint32_t test(char*buf, int len, int (*write)(const char*, int), const char *fmt
     return write(buf, n);
 }
 
-void strfunc_test(int (*write)(const char*, int))
+void strformater_test(int (*write)(const char*, int))
 {
     char buf[128];
 
-    test(buf, sizeof(buf), write, "char      : %c\n", 'A');         // A
-    test(buf, sizeof(buf), write, "string    : %s\n", "hello");     // hello
-    test(buf, sizeof(buf), write, "percent   : %%\n");              // %
-    test(buf, sizeof(buf), write, "int       : %d\n", -12345678);   // -12345678
-    test(buf, sizeof(buf), write, "uint      : %u\n", 456u);        // 456
-    test(buf, sizeof(buf), write, "hex       : %x\n", 0xabc);       // ABC
-    test(buf, sizeof(buf), write, "bin       : %b\n", 0b101101);    // 101101
-    test(buf, sizeof(buf), write, "long      : %l\n", -123456789L); // %
-    test(buf, sizeof(buf), write, "ulong     : %lu\n",-123456789L); // 4282621618
-    test(buf, sizeof(buf), write, "float     : %f\n", 3.141592653); // 3.141592
-    test(buf, sizeof(buf), write, "float prec: %.3f\n",3.141592653);// 3.141
-    test(buf, sizeof(buf), write, "zero pad  : %05x\n", 0x42);      // 00042
-    test(buf, sizeof(buf), write, "width     : %7d\n", 42);         //      42
+    test(buf, sizeof(buf), write, "char        : %c\n", 'A');         // A
+    test(buf, sizeof(buf), write, "string      : %s\n", "hello");     // hello
+    test(buf, 18, write, "%s\n", "Write to small buffer");            // Write to small bu
+    write("\n", 1);
+    test(buf, sizeof(buf), write, "percent     : %%\n");              // %
+    test(buf, sizeof(buf), write, "int         : %d\n", -12345678);   // -12345678
+    test(buf, sizeof(buf), write, "uint        : %u\n", 456u);        // 456
+    test(buf, sizeof(buf), write, "hex         : %x\n", 0xabc);       // ABC
+    test(buf, sizeof(buf), write, "bin         : %b\n", 0b101101);    // 101101
+    test(buf, sizeof(buf), write, "long        : %ld\n", -123456789L);// -123456789
+    test(buf, sizeof(buf), write, "ulong       : %lu\n",-123456789L); // 4171510507
+    test(buf, sizeof(buf), write, "float       : %f\n", 3.141592653); // 3.141592
+    test(buf, sizeof(buf), write, "float trunc : %.3f\n",3.141592653);// 3.141
+    test(buf, sizeof(buf), write, "right align : %5d\n", 123);        // |  123|
+    test(buf, sizeof(buf), write, "            : %5d\n", -123);       // | -123|
+    test(buf, sizeof(buf), write, "            : %5d\n", 12345);      // |12345|
+    test(buf, sizeof(buf), write, "            : %5d\n", -123);       // |-1234|
+    test(buf, sizeof(buf), write, "            : %05d\n", 123);       // |00123|
+    test(buf, sizeof(buf), write, "            : %05d\n", -123);      // |-0123|
+    test(buf, sizeof(buf), write, "right trunc : %5d\n", 123456);     // |12345|
+    test(buf, sizeof(buf), write, "            : %5d\n", -123456);    // |-1234|
 
     // buffer limit test
-    test(buf, 20, write, "Small buffer: %s\n", "1234567890A");      // 12345
+
     write("\n", 1);
 }
 
