@@ -55,6 +55,7 @@ int DBG_PRINTF_FUNC(const char* fmt, ...);
 #define DBG_HEXPRINT(...)
 #define DBG_PRINT(...)
 #define DBG_CHAR(...)
+#define DBG_PRINTLN(...)
 #endif
 
 void dbg_hexdump(const uint8_t *mem, uint32_t len, uint8_t ncols, uint8_t ascii);
